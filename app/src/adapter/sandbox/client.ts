@@ -3,11 +3,11 @@ import { randomUUID } from "node:crypto"
 import { readFile, stat } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
 import { basename, dirname, isAbsolute, join } from "node:path"
-import { BaseAdapter } from "../base.js"
-import { registerBot } from "../../core/botRegistry.js"
-import type { BotEvent } from "../../core/models/event.js"
-import type { Capabilities } from "../../core/capabilities.js"
-import { normalizeSegments, segmentsToText } from "../../core/messageUtils.js"
+import { BaseAdapter } from "vanbot-core/adapter"
+import { registerBot } from "vanbot-core/core/botRegistry.js"
+import type { BotEvent } from "vanbot-core/core/models/event.js"
+import type { Capabilities } from "vanbot-core/core/capabilities.js"
+import { normalizeSegments, segmentsToText } from "vanbot-core/core/messageUtils.js"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 

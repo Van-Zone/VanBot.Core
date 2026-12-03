@@ -14,7 +14,7 @@ VanBot 是整套机器人方案的总称，本仓库是其中的框架内核。�
 | 适配器 | `app/src/adapter/<名称>/` | 一个平台一个目录，负责连接与协议转换 |
 | 插件 | `app/plugin/ts/` | 业务逻辑，可热重载 |
 
-适配器目前随 Core 一起分发，等导入契约定下来会移到独立仓库，市场安装路径不变。
+适配器的源码在 [VanBot.Adapter](https://github.com/Van-Zone/VanBot.Adapter)，安装后落在 `app/src/adapter/<名称>/`。本仓库只自带 `sandbox`（网页模拟器，启动自检要用），其余按需装。
 
 ## 特性
 
@@ -26,6 +26,8 @@ VanBot 是整套机器人方案的总称，本仓库是其中的框架内核。�
 - 单实例锁、控制台鉴权、安装前源码扫描
 
 ## 支持的平台
+
+以下前 11 个在 [VanBot.Adapter](https://github.com/Van-Zone/VanBot.Adapter)，装到 `app/src/adapter/<名称>/` 就能用；`sandbox` 随本仓库自带。
 
 | 适配器 | 接入方式 |
 | --- | --- |

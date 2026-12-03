@@ -102,9 +102,11 @@ src/adapter/<名称>/
 
 ## 适配器类
 
+适配器按包名引内核，不写相对路径：源码在 [VanBot.Adapter](https://github.com/Van-Zone/VanBot.Adapter)，装进 `app/src/adapter/<名称>/` 之后两种位置都要能解析。Core 侧由 `app/package.json` 的 `exports`（node 自引用）和 `app/tsconfig.json` 的 `paths`（tsx 解析 `.ts`）提供这两个入口。
+
 ```ts
-import { BaseAdapter } from "../base.js"
-import { registerBot } from "../../core/botRegistry.js"
+import { BaseAdapter } from "vanbot-core/adapter"
+import { registerBot } from "vanbot-core/core/botRegistry.js"
 
 export class MyAdapter extends BaseAdapter {
   public readonly botId: string

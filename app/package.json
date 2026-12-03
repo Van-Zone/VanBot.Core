@@ -10,6 +10,10 @@
   "engines": {
     "node": ">=18"
   },
+  "exports": {
+    "./adapter": "./src/adapter/base.ts",
+    "./core/*": "./src/core/*"
+  },
   "bin": {
     "van": "./bin/van.mjs"
   },

@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "allowJs": true,
+    "strict": false,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "vanbot-core/adapter": ["./src/adapter/base.ts"],
+      "vanbot-core/core/*": ["./src/core/*"]
+    }
+  }
+}
