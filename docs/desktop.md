@@ -12,6 +12,12 @@ powershell -ExecutionPolicy Bypass -File desktop-shell\build.ps1
 
 产物在 `dist/VanBotDesktop.exe`。`app.ico` 是程序图标，改图标直接换这个文件。
 
+## 运行环境
+
+编译目标是 CLR 4.0（`build.ps1` 调系统自带的 `v4.0.30319\csc.exe`），所以只能用 .NET Framework 4.0 就有的 API。
+
+编译机一般装了 4.8，编译器会去引用 4.8 的 mscorlib，于是代码里写了 4.6 才有的 API 也能编过，但换到只带 4.5.1 的机器上运行就会报 `找不到方法: Int64 System.DateTimeOffset.ToUnixTimeMilliseconds()`。时间戳换算统一走 `desktop-shell/UnixTime.cs`，不要直接用 `DateTimeOffset.ToUnixTimeMilliseconds`、`FromUnixTimeSeconds` 这类 4.6 之后才加的成员。同类还有 `Array.Empty`、`Task.CompletedTask`、`Math.Clamp`、`HashCode.Combine`，都不要在桌面端用。
+
 ## 运行方式
 
 桌面端启动框架时调用：

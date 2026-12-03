@@ -1863,7 +1863,7 @@ namespace VanBotDesktop
                 DateTime ts = DateTime.Now;
                 double epoch;
                 if (double.TryParse(MiniJson.Str(data, "time", ""), out epoch))
-                    ts = DateTimeOffset.FromUnixTimeSeconds((long)epoch).LocalDateTime;
+                    ts = UnixTime.FromSeconds((long)epoch).LocalDateTime;
 
                 string direction = MiniJson.Str(data, "direction", "in");
                 string botId = MiniJson.Str(data, "botId", "");
@@ -2603,7 +2603,7 @@ namespace VanBotDesktop
             try
             {
                 // 本次启动时间：旧状态快照即使还有 connected 字段，也不能用于新进程。
-                frameworkStartedAt = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+                frameworkStartedAt = UnixTime.NowMs();
                 runner.Start(homeDir);
                 WriteLog("[ui] 已启动 node src/index.js（PID " + runner.Pid + "）", Ui.Green);
             }
@@ -2707,7 +2707,7 @@ namespace VanBotDesktop
                 // 只接受本次启动后写入的快照，避免重启瞬间读到上一次运行的号码。
                 if (atMs < frameworkStartedAt) return result;
                 // WebUI 每 3 秒写一次；超过 20 秒说明是上一次运行留下的旧快照。
-                if (Math.Abs(DateTimeOffset.Now.ToUnixTimeMilliseconds() - atMs) > 20000) return result;
+                if (Math.Abs(UnixTime.NowMs() - atMs) > 20000) return result;
                 foreach (var item in MiniJson.AsList(root.ContainsKey("bots") ? root["bots"] : null))
                 {
                     var m = MiniJson.AsMap(item);
