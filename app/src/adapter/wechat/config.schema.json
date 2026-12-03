@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "key": "basic",
+      "label": "基础"
+    },
+    {
+      "key": "passive",
+      "label": "被动回复"
+    },
+    {
+      "key": "advanced",
+      "label": "高级"
+    }
+  ],
+  "fields": [
+    {
+      "key": "appId",
+      "label": "AppID",
+      "type": "text",
+      "group": "basic",
+      "help": "公众号/服务号 AppID"
+    },
+    {
+      "key": "appSecret",
+      "label": "AppSecret",
+      "type": "secret",
+      "group": "basic",
+      "help": "用于调用客服消息接口"
+    },
+    {
+      "key": "token",
+      "label": "回调 Token",
+      "type": "secret",
+      "group": "basic",
+      "help": "公众号后台「服务器配置」里的 Token"
+    },
+    {
+      "key": "port",
+      "label": "监听端口",
+      "type": "number",
+      "group": "basic",
+      "default": 80,
+      "min": 1,
+      "max": 65535,
+      "advanced": true
+    },
+    {
+      "key": "path",
+      "label": "回调路径",
+      "type": "text",
+      "group": "basic",
+      "default": "/wechat/callback",
+      "advanced": true
+    },
+    {
+      "key": "passiveMode",
+      "label": "被动回复模式",
+      "type": "boolean",
+      "group": "basic",
+      "default": false,
+      "help": "5 秒内直接回包；关闭则走客服消息接口"
+    },
+    {
+      "key": "passiveTimeout",
+      "label": "被动回复超时(ms)",
+      "type": "number",
+      "group": "passive",
+      "default": 4500,
+      "min": 1000,
+      "max": 5000,
+      "advanced": true
+    },
+    {
+      "key": "passiveDebounce",
+      "label": "回复防抖(ms)",
+      "type": "number",
+      "group": "passive",
+      "default": 200,
+      "min": 0,
+      "max": 2000,
+      "advanced": true
+    }
+  ]
+}

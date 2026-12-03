@@ -36,6 +36,7 @@ VanBot 是整套机器人方案的总称，本仓库是其中的框架内核。�
 | telegram | Bot API 长轮询 |
 | kook | KOOK 开放平台 |
 | discord | Discord Bot Gateway |
+| wechat | 微信公众号 / 服务号，回调收消息 + 客服消息接口发送 |
 | minecraft | 服务器聊天，需自行安装 mineflayer |
 | bilibili_live | 直播间弹幕 |
 | kuaishou_live | 直播间弹幕 |
