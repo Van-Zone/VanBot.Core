@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "key": "basic",
+      "label": "基础"
+    },
+    {
+      "key": "advanced",
+      "label": "高级"
+    }
+  ],
+  "fields": [
+    {
+      "key": "token",
+      "label": "Bot Token",
+      "type": "secret",
+      "group": "basic",
+      "required": true,
+      "help": "Discord Developer Portal → Bot → Token"
+    },
+    {
+      "key": "intents",
+      "label": "Intents 位标记",
+      "type": "number",
+      "group": "basic",
+      "help": "留空用默认值（GUILDS + GUILD_MESSAGES + DIRECT_MESSAGES + MESSAGE_CONTENT）"
+    },
+    {
+      "key": "ignoreSelf",
+      "label": "忽略自己发的消息",
+      "type": "boolean",
+      "group": "basic",
+      "default": true,
+      "advanced": true
+    },
+    {
+      "key": "reconnectDelay",
+      "label": "断线重连延迟(ms)",
+      "type": "number",
+      "group": "advanced",
+      "default": 5000,
+      "min": 1000,
+      "advanced": true
+    }
+  ]
+}

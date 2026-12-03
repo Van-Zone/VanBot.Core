@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "groups": [
+    { "key": "basic", "label": "基础" },
+    { "key": "recv", "label": "接收" },
+    { "key": "advanced", "label": "高级" }
+  ],
+  "fields": [
+    {
+      "key": "principalId",
+      "label": "直播间 principalId",
+      "type": "text",
+      "group": "basic",
+      "required": true,
+      "placeholder": "主播快手号，例：3x3a4fajiz4ze69，或直播间链接 https://live.kuaishou.com/u/xxx",
+      "help": "快手直播间地址 /u/ 后面的那段。支持直接粘贴完整链接"
+    },
+    {
+      "key": "rooms",
+      "label": "多个直播间（可选）",
+      "type": "text",
+      "multiline": true,
+      "group": "basic",
+      "placeholder": "每行一个 principalId，和上面的直播间会合并去重",
+      "help": "需要同时监听多个直播间时填；单个直播间留空即可"
+    },
+    {
+      "key": "cookie",
+      "label": "Cookie（可选）",
+      "type": "secret",
+      "multiline": true,
+      "group": "basic",
+      "placeholder": "kuaishou.server.webday7_st=…; userId=…; …",
+      "help": "只收弹幕可以不填；填了可提高接口配额，并且发送弹幕必须有它"
+    },
+    {
+      "key": "selfId",
+      "label": "自己的 principalId（可选）",
+      "type": "text",
+      "group": "advanced",
+      "advanced": true,
+      "placeholder": "留空自动从 Cookie 的 userId 取",
+      "help": "用于过滤机器人自己发的弹幕，防止自问自答"
+    },
+    {
+      "key": "heartbeatInterval",
+      "label": "心跳间隔(ms)",
+      "type": "number",
+      "group": "advanced",
+      "default": 20000,
+      "min": 5000,
+      "max": 60000,
+      "advanced": true,
+      "help": "默认 20s；进房成功后服务端会下发 heartbeatIntervalMs，以下发的为准"
+    },
+    {
+      "key": "reconnectDelay",
+      "label": "断线重连基础延迟(ms)",
+      "type": "number",
+      "group": "advanced",
+      "default": 5000,
+      "min": 1000,
+      "max": 30000,
+      "advanced": true,
+      "help": "按指数退避放大，最多 30s"
+    },
+    {
+      "key": "offlineRetryDelay",
+      "label": "未开播重试间隔(ms)",
+      "type": "number",
+      "group": "advanced",
+      "default": 60000,
+      "min": 15000,
+      "max": 600000,
+      "advanced": true,
+      "help": "房间没开播时，隔多久再查一次"
+    },
+    {
+      "key": "throttleRetryDelay",
+      "label": "被限流后重试间隔(ms)",
+      "type": "number",
+      "group": "advanced",
+      "default": 300000,
+      "min": 60000,
+      "max": 1800000,
+      "advanced": true,
+      "help": "接口返回 result=2（OPERATE_TOO_FAST）说明当前 IP/设备被限流，默认 5 分钟后再试；配置登录 cookie 可显著降低触发概率"
+    },
+    {
+      "key": "emitGift",
+      "label": "派发礼物事件",
+      "type": "boolean",
+      "group": "recv",
+      "default": true,
+      "help": "礼物以 notice 事件派发，notice_type=live_gift，不会触发关键词回复"
+    },
+    {
+      "key": "emitSystemNotice",
+      "label": "派发系统公告",
+      "type": "boolean",
+      "group": "recv",
+      "default": true,
+      "help": "直播间的系统提示（进场、公告等），notice_type=live_system_notice"
+    },
+    {
+      "key": "emitLike",
+      "label": "派发点赞事件",
+      "type": "boolean",
+      "group": "recv",
+      "default": false,
+      "advanced": true,
+      "help": "点赞量很大，默认关闭，开了容易刷屏"
+    },
+    {
+      "key": "emitEnter",
+      "label": "派发进场事件",
+      "type": "boolean",
+      "group": "recv",
+      "default": false,
+      "advanced": true,
+      "help": "观众进场/分享，notice_type=live_enter，默认关闭"
+    },
+    {
+      "key": "emitComboComment",
+      "label": "派发合并弹幕",
+      "type": "boolean",
+      "group": "recv",
+      "default": false,
+      "advanced": true,
+      "help": "同一内容连发的合并弹幕，notice_type=live_combo_comment"
+    },
+    {
+      "key": "ignoreSelf",
+      "label": "忽略自己发的弹幕",
+      "type": "boolean",
+      "group": "advanced",
+      "default": true,
+      "advanced": true,
+      "help": "防止机器人自己的弹幕触发回复"
+    }
+  ]
+}

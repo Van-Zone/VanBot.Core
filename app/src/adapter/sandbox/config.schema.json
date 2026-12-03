@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "key": "basic",
+      "label": "基础"
+    }
+  ],
+  "fields": [
+    {
+      "key": "port",
+      "label": "Web 端口",
+      "type": "number",
+      "group": "basic",
+      "default": 8800,
+      "min": 1,
+      "max": 65535
+    },
+    {
+      "key": "selfId",
+      "label": "自身 ID",
+      "type": "text",
+      "group": "basic",
+      "help": "留空用 botId"
+    },
+    {
+      "key": "selfName",
+      "label": "显示名称",
+      "type": "text",
+      "group": "basic",
+      "default": "Bot"
+    },
+    {
+      "key": "maxUploadMB",
+      "label": "单文件上传上限(MB)",
+      "type": "number",
+      "group": "basic",
+      "default": 30,
+      "min": 1,
+      "advanced": true
+    },
+    {
+      "key": "mediaBudgetMB",
+      "label": "媒体总预算(MB)",
+      "type": "number",
+      "group": "basic",
+      "default": 200,
+      "min": 1,
+      "advanced": true
+    }
+  ]
+}

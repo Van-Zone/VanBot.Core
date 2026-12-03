@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "key": "basic",
+      "label": "基础"
+    },
+    {
+      "key": "advanced",
+      "label": "高级"
+    }
+  ],
+  "fields": [
+    {
+      "key": "roomId",
+      "label": "直播间房间号",
+      "type": "number",
+      "group": "basic",
+      "required": true,
+      "min": 1,
+      "help": "B 站直播间 room_id，不是短号时也可填短号"
+    },
+    {
+      "key": "cookie",
+      "label": "Cookie",
+      "type": "secret",
+      "group": "basic",
+      "multiline": true,
+      "help": "用于获取自身 UID 和弹幕鉴权；留空可能被风控"
+    },
+    {
+      "key": "uid",
+      "label": "机器人 UID",
+      "type": "number",
+      "group": "advanced",
+      "help": "留空自动从 Cookie 的 nav 接口获取",
+      "advanced": true
+    },
+    {
+      "key": "reconnectDelay",
+      "label": "断线重连延迟(ms)",
+      "type": "number",
+      "group": "advanced",
+      "default": 5000,
+      "min": 1000,
+      "advanced": true
+    },
+    {
+      "key": "ignoreSelf",
+      "label": "忽略自己发的弹幕",
+      "type": "boolean",
+      "group": "advanced",
+      "default": true,
+      "advanced": true
+    }
+  ]
+}

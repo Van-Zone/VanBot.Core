@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "key": "connection",
+      "label": "连接"
+    },
+    {
+      "key": "advanced",
+      "label": "高级"
+    }
+  ],
+  "fields": [
+    {
+      "key": "mode",
+      "label": "连接模式",
+      "type": "select",
+      "group": "connection",
+      "default": "ws",
+      "options": [
+        "ws",
+        "ws_reverse",
+        "http"
+      ]
+    },
+    {
+      "key": "host",
+      "label": "Host",
+      "type": "text",
+      "group": "connection",
+      "default": "127.0.0.1"
+    },
+    {
+      "key": "port",
+      "label": "端口",
+      "type": "number",
+      "group": "connection",
+      "default": 5140,
+      "min": 1,
+      "max": 65535
+    },
+    {
+      "key": "path",
+      "label": "路径",
+      "type": "text",
+      "group": "connection",
+      "default": "/v1/events",
+      "advanced": true
+    },
+    {
+      "key": "token",
+      "label": "Token",
+      "type": "secret",
+      "group": "connection"
+    },
+    {
+      "key": "selfId",
+      "label": "Self ID",
+      "type": "text",
+      "group": "advanced",
+      "help": "留空用 botId",
+      "advanced": true
+    },
+    {
+      "key": "platform",
+      "label": "平台标识",
+      "type": "text",
+      "group": "advanced",
+      "default": "satori",
+      "advanced": true
+    }
+  ]
+}

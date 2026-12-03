@@ -1,0 +1,28 @@
+{
+  "type": "module",
+  "name": "vanbot-core",
+  "version": "1.0.0",
+  "description": "VanBot.Core：多平台机器人框架内核",
+  "license": "AGPL-3.0",
+  "repository": { "type": "git", "url": "git+https://github.com/Van-Zone/VanBot.Core.git" },
+  "homepage": "https://github.com/Van-Zone/VanBot",
+  "bugs": { "url": "https://github.com/Van-Zone/VanBot.Core/issues" },
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "van": "./bin/van.mjs"
+  },
+  "scripts": {
+    "start": "tsx src/index.js",
+    "dev": "tsx src/index.js",
+    "van": "node bin/van.mjs",
+    "check": "node scripts/check.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "iconv-lite": "^0.7.3",
+    "tsx": "^4.23.15",
+    "ws": "^8.18.0"
+  }
+}

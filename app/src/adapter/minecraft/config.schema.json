@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "key": "basic",
+      "label": "基础"
+    },
+    {
+      "key": "advanced",
+      "label": "高级"
+    }
+  ],
+  "fields": [
+    {
+      "key": "host",
+      "label": "服务器地址",
+      "type": "text",
+      "group": "basic",
+      "required": true,
+      "placeholder": "mc.example.com"
+    },
+    {
+      "key": "port",
+      "label": "端口",
+      "type": "number",
+      "group": "basic",
+      "default": 25565,
+      "min": 1,
+      "max": 65535
+    },
+    {
+      "key": "username",
+      "label": "机器人游戏名",
+      "type": "text",
+      "group": "basic",
+      "required": true
+    },
+    {
+      "key": "auth",
+      "label": "认证方式",
+      "type": "select",
+      "group": "basic",
+      "default": "offline",
+      "options": [
+        {
+          "value": "offline",
+          "label": "离线"
+        },
+        {
+          "value": "microsoft",
+          "label": "微软正版"
+        },
+        {
+          "value": "mojang",
+          "label": "Mojang"
+        }
+      ]
+    },
+    {
+      "key": "version",
+      "label": "游戏版本",
+      "type": "text",
+      "group": "advanced",
+      "placeholder": "留空自动协商",
+      "advanced": true
+    },
+    {
+      "key": "viewDistance",
+      "label": "视野距离(块)",
+      "type": "number",
+      "group": "advanced",
+      "default": 8,
+      "min": 2,
+      "max": 32,
+      "advanced": true
+    },
+    {
+      "key": "ignoreSelf",
+      "label": "忽略自己发的消息",
+      "type": "boolean",
+      "group": "advanced",
+      "default": true,
+      "advanced": true
+    }
+  ]
+}

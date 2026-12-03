@@ -1,0 +1,19 @@
+{
+  "webui": {
+    "enable": true,
+    "host": "127.0.0.1",
+    "port": 8888
+  },
+  "hotReload": true,
+  "adapterApi": "",
+  "pluginApi": "",
+  "bots": [
+    {
+      "botId": "Sandbox",
+      "type": "sandbox",
+      "port": 7799,
+      "enable": true
+    }
+  ],
+  "plugins": {}
+}

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "key": "basic",
+      "label": "基础"
+    },
+    {
+      "key": "advanced",
+      "label": "高级"
+    }
+  ],
+  "fields": [
+    {
+      "key": "token",
+      "label": "Bot Token",
+      "type": "secret",
+      "group": "basic",
+      "required": true,
+      "help": "KOOK 开发者平台 → 机器人 → Token"
+    },
+    {
+      "key": "reconnectDelay",
+      "label": "断线重连延迟(ms)",
+      "type": "number",
+      "group": "advanced",
+      "default": 5000,
+      "min": 1000,
+      "advanced": true
+    }
+  ]
+}

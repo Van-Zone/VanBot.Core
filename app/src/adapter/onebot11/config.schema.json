@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "key": "connection",
+      "label": "连接"
+    },
+    {
+      "key": "advanced",
+      "label": "高级"
+    }
+  ],
+  "fields": [
+    {
+      "key": "mode",
+      "label": "连接模式",
+      "type": "select",
+      "group": "connection",
+      "default": "ws_reverse",
+      "options": [
+        {
+          "value": "ws_reverse",
+          "label": "反向 WS（框架监听）"
+        },
+        {
+          "value": "ws_client",
+          "label": "正向 WS（连服务端）"
+        },
+        {
+          "value": "http",
+          "label": "HTTP 上报"
+        }
+      ]
+    },
+    {
+      "key": "url",
+      "label": "服务端地址",
+      "type": "text",
+      "group": "connection",
+      "placeholder": "ws://127.0.0.1:3001，仅正向 WS 用"
+    },
+    {
+      "key": "apiUrl",
+      "label": "HTTP API 地址",
+      "type": "text",
+      "group": "connection",
+      "placeholder": "http://127.0.0.1:3000，HTTP 模式用",
+      "advanced": true
+    },
+    {
+      "key": "port",
+      "label": "监听端口",
+      "type": "number",
+      "group": "connection",
+      "default": 8080,
+      "min": 1,
+      "max": 65535
+    },
+    {
+      "key": "path",
+      "label": "监听路径",
+      "type": "text",
+      "group": "connection",
+      "default": "/",
+      "advanced": true
+    },
+    {
+      "key": "token",
+      "label": "Token",
+      "type": "secret",
+      "group": "connection",
+      "help": "反向 WS / HTTP 鉴权令牌，留空不校验"
+    }
+  ]
+}

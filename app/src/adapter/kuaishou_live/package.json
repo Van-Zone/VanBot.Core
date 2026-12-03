@@ -1,0 +1,19 @@
+{
+  "name": "@vanbot/adapter-kuaishou_live",
+  "version": "1.0.0",
+  "private": true,
+  "description": "快手直播间适配器（弹幕 WS）",
+  "type": "module",
+  "vanbotAdapter": "kuaishou_live",
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "files": [
+    "config.schema.json",
+    "client.ts",
+    "converter.ts",
+    "proto.ts",
+    "types.ts"
+  ],
+  "license": "AGPL-3.0"
+}

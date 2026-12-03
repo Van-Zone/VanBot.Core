@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "key": "basic",
+      "label": "基础"
+    },
+    {
+      "key": "advanced",
+      "label": "高级"
+    }
+  ],
+  "fields": [
+    {
+      "key": "token",
+      "label": "Bot Token",
+      "type": "secret",
+      "group": "basic",
+      "required": true,
+      "help": "BotFather 获取"
+    },
+    {
+      "key": "pollTimeout",
+      "label": "长轮询超时(秒)",
+      "type": "number",
+      "group": "basic",
+      "default": 50,
+      "min": 1,
+      "max": 50,
+      "advanced": true
+    },
+    {
+      "key": "reconnectDelay",
+      "label": "重试等待(ms)",
+      "type": "number",
+      "group": "advanced",
+      "default": 3000,
+      "min": 500,
+      "advanced": true
+    }
+  ]
+}

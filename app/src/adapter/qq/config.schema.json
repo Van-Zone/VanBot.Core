@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "key": "basic",
+      "label": "基础"
+    },
+    {
+      "key": "connection",
+      "label": "连接"
+    },
+    {
+      "key": "advanced",
+      "label": "高级"
+    }
+  ],
+  "fields": [
+    {
+      "key": "appId",
+      "label": "AppID",
+      "type": "text",
+      "group": "basic",
+      "required": true,
+      "pattern": "^\\d+$",
+      "help": "QQ 开放平台机器人 AppID"
+    },
+    {
+      "key": "appSecret",
+      "label": "AppSecret",
+      "type": "secret",
+      "group": "basic",
+      "help": "频道/旧版 AppSecret 模式；与 Bot Token 二选一"
+    },
+    {
+      "key": "mode",
+      "label": "连接模式",
+      "type": "select",
+      "group": "basic",
+      "default": "websockets",
+      "options": [
+        {
+          "value": "websockets",
+          "label": "官方加密 WS"
+        },
+        {
+          "value": "ws",
+          "label": "明文 WS（本地代理）"
+        },
+        {
+          "value": "webhook",
+          "label": "Webhook 回调"
+        }
+      ]
+    },
+    {
+      "key": "botToken",
+      "label": "Bot Token",
+      "type": "secret",
+      "group": "basic",
+      "help": "群机器人令牌；与 AppSecret 二选一",
+      "advanced": true
+    },
+    {
+      "key": "intents",
+      "label": "事件订阅位",
+      "type": "number",
+      "group": "basic",
+      "default": 117440512,
+      "help": "留空用 GROUP_AND_C2C_EVENT | INTERACTION",
+      "advanced": true
+    },
+    {
+      "key": "gateway",
+      "label": "网关地址",
+      "type": "text",
+      "group": "advanced",
+      "help": "留空自动获取",
+      "advanced": true
+    },
+    {
+      "key": "port",
+      "label": "Webhook 端口",
+      "type": "number",
+      "group": "connection",
+      "default": 8080,
+      "min": 1,
+      "max": 65535,
+      "advanced": true
+    },
+    {
+      "key": "path",
+      "label": "Webhook 路径",
+      "type": "text",
+      "group": "connection",
+      "default": "/",
+      "advanced": true
+    },
+    {
+      "key": "shardIndex",
+      "label": "分片序号",
+      "type": "number",
+      "group": "advanced",
+      "default": 0,
+      "min": 0,
+      "advanced": true
+    },
+    {
+      "key": "reconnectDelay",
+      "label": "重连延迟(ms)",
+      "type": "number",
+      "group": "advanced",
+      "default": 5000,
+      "min": 1000,
+      "advanced": true
+    },
+    {
+      "key": "debug",
+      "label": "调试日志",
+      "type": "boolean",
+      "group": "advanced",
+      "default": false,
+      "advanced": true
+    }
+  ]
+}
