@@ -120,9 +120,9 @@ powershell -ExecutionPolicy Bypass -File desktop-shell\build.ps1
 | **VanBot.Core** | 本仓库，框架内核 |
 | [VanBot.Adapter](https://github.com/Van-Zone/VanBot.Adapter) | 公开协议适配器 |
 | [VanBot.Plugin](https://github.com/Van-Zone/VanBot.Plugin) | 官方插件 |
-| [VanBot.Bridge.MC](https://github.com/Van-Zone/VanBot.Bridge.MC) | 萌尘（mcif）DLL 插件宿主 |
-| [VanBot.Bridge.XLZ](https://github.com/Van-Zone/VanBot.Bridge.XLZ) | 小栗子（xlz）C# 插件宿主 |
-| [VanBot.Lexicon](https://github.com/Van-Zone/VanBot.Lexicon) | 手机 txt 词库引擎 |
+| [mcif-host](https://github.com/Van-Zone/mcif-host) | 萌尘（mcif）DLL 插件宿主（独立工具，可选接入） |
+| [xlz-host](https://github.com/Van-Zone/xlz-host) | 小栗子（xlz）C# 插件宿主（独立工具，可选接入） |
+| [txt-lexicon](https://github.com/Van-Zone/txt-lexicon) | 手机 txt 词库引擎（独立工具，可选接入） |
 
 ## 社区
 
