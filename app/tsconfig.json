@@ -9,7 +9,8 @@
     "baseUrl": ".",
     "paths": {
       "vanbot-core/adapter": ["./src/adapter/base.ts"],
-      "vanbot-core/core/*": ["./src/core/*"]
+      "vanbot-core/core/*": ["./src/core/*"],
+      "vanbot-core/plugin": ["./src/core/pluginContext.js"]
     }
   }
 }

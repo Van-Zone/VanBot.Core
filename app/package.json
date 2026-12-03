@@ -12,7 +12,8 @@
   },
   "exports": {
     "./adapter": "./src/adapter/base.ts",
-    "./core/*": "./src/core/*"
+    "./core/*": "./src/core/*",
+    "./plugin": "./src/core/pluginContext.js"
   },
   "bin": {
     "van": "./bin/van.mjs"
