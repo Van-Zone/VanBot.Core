@@ -1035,8 +1035,14 @@ namespace VanBotDesktop
             };
             logGrid.CellDoubleClick += delegate(object s, DataGridViewCellEventArgs e)
             {
-                if (e.RowIndex < 0 || e.ColumnIndex != 4) return;
-                ShowBlockArtDialog(logGrid.Rows[e.RowIndex].Cells[4]);
+                if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
+                var row = logGrid.Rows[e.RowIndex];
+                if (row == null) return;
+                // 字符画行没有可读文本，给图片；其它行双击就是「查看完整内容」，
+                // 表格列宽有限，长日志在格子里本来就看不清
+                if (row.Tag is Image) { ShowBlockArtDialog(row.Cells[4]); return; }
+                logGrid.CurrentCell = row.Cells[e.ColumnIndex];
+                ShowLogContent(false);
             };
 
             // 二维码 / ASCII logo 是等宽字符画，普通表格的雅黑字体 + 30px 行高会把图形拉散。
@@ -1221,9 +1227,21 @@ namespace VanBotDesktop
 
         void ShowLogContent(bool editable)
         {
+            if (logGrid == null || logGrid.CurrentRow == null) return;
+            var row = logGrid.CurrentRow;
             string text = SelectedLogMessage();
-            if (text.Length == 0) return;
-            ShowTextDialog(editable ? "内容移到草稿" : "查看完整内容", text, editable);
+            if (text.Length == 0)
+            {
+                // 二维码 / 字符画行没有可读文本，直接给图片
+                if (row.Cells.Count > 4) ShowBlockArtDialog(row.Cells[4]);
+                return;
+            }
+            // 把序号、时间、来源、类型一起带上：只看一段正文，判断不出这条日志从哪来
+            var head = "序号 " + Convert.ToString(row.Cells[0].Value) +
+                "    " + Convert.ToString(row.Cells[1].Value) +
+                "    " + Convert.ToString(row.Cells[2].Value) +
+                "    " + Convert.ToString(row.Cells[3].Value);
+            ShowTextDialog(editable ? "内容移到草稿" : "查看完整内容", head, text, editable);
         }
 
         void MoveLogToDraft()
@@ -1231,15 +1249,18 @@ namespace VanBotDesktop
             ShowLogContent(true);
         }
 
-        void ShowTextDialog(string title, string text, bool editable)
+        void ShowTextDialog(string title, string subtitle, string text, bool editable)
         {
             using (var f = new Form())
             {
                 f.Text = title;
-                f.Size = new Size(620, 470);
+                f.Size = new Size(900, 660);
+                f.MinimumSize = new Size(520, 360);
                 f.StartPosition = FormStartPosition.CenterParent;
-                f.FormBorderStyle = FormBorderStyle.FixedDialog;
-                f.MaximizeBox = false;
+                // 长日志（JSON、HTTP 响应、多行堆栈）在固定窗口里只能来回滚，
+                // 允许拉大和最大化，换行也可以关掉，按原始排版横向看
+                f.FormBorderStyle = FormBorderStyle.Sizable;
+                f.MaximizeBox = true;
                 f.MinimizeBox = false;
                 f.BackColor = Ui.Surface;
                 f.ForeColor = Ui.Text;
@@ -1251,6 +1272,8 @@ namespace VanBotDesktop
                     Dock = DockStyle.Fill,
                     ReadOnly = !editable,
                     ScrollBars = ScrollBars.Vertical,
+                    WordWrap = true,
+                    ShortcutsEnabled = true,
                     BackColor = Ui.Surface2,
                     ForeColor = Ui.Text,
                     BorderStyle = BorderStyle.FixedSingle,
@@ -1295,8 +1318,37 @@ namespace VanBotDesktop
                     copy.Click += delegate { Clipboard.SetText(box.Text); };
                     bar.Controls.Add(copy);
                 }
+                var wrap = new CheckBox
+                {
+                    Text = "自动换行",
+                    Checked = true,
+                    AutoSize = true,
+                    ForeColor = Ui.Text,
+                    Margin = new Padding(0, 9, 16, 0),
+                };
+                wrap.CheckedChanged += delegate
+                {
+                    box.WordWrap = wrap.Checked;
+                    box.ScrollBars = wrap.Checked ? ScrollBars.Vertical : ScrollBars.Both;
+                };
+                bar.Controls.Add(wrap);
+
                 f.Controls.Add(box);
                 f.Controls.Add(bar);
+                if (!string.IsNullOrEmpty(subtitle))
+                {
+                    var head = new Label
+                    {
+                        Text = subtitle,
+                        Dock = DockStyle.Top,
+                        Height = 32,
+                        Padding = new Padding(12, 9, 12, 0),
+                        ForeColor = Ui.Muted,
+                        AutoEllipsis = true,
+                        BackColor = Ui.Surface,
+                    };
+                    f.Controls.Add(head);
+                }
                 f.ShowDialog(this);
             }
         }
