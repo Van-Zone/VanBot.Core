@@ -1241,7 +1241,7 @@ namespace VanBotDesktop
                 "    " + Convert.ToString(row.Cells[1].Value) +
                 "    " + Convert.ToString(row.Cells[2].Value) +
                 "    " + Convert.ToString(row.Cells[3].Value);
-            ShowTextDialog(editable ? "内容移到草稿" : "查看完整内容", head, text, editable);
+            ShowTextDialog(editable ? "内容移到草稿" : "查看完整内容", head, text, editable, row.Tag as string);
         }
 
         void MoveLogToDraft()
@@ -1249,7 +1249,19 @@ namespace VanBotDesktop
             ShowLogContent(true);
         }
 
+        // 原始事件在一行里，格式化后才看得懂结构；解析失败就原样给出，不做二次加工
+        static string PrettyJson(string raw)
+        {
+            try { return JsonWrite.Serialize(MiniJson.Parse(raw)); }
+            catch { return raw; }
+        }
+
         void ShowTextDialog(string title, string subtitle, string text, bool editable)
+        {
+            ShowTextDialog(title, subtitle, text, editable, null);
+        }
+
+        void ShowTextDialog(string title, string subtitle, string text, bool editable, string rawJson)
         {
             using (var f = new Form())
             {
@@ -1317,6 +1329,17 @@ namespace VanBotDesktop
                     copy.FlatAppearance.BorderColor = Ui.Border;
                     copy.Click += delegate { Clipboard.SetText(box.Text); };
                     bar.Controls.Add(copy);
+                    // 消息行才有原始事件：摘要看不全的图片/文件/富媒体字段，在这个窗口里
+                    if (!string.IsNullOrEmpty(rawJson))
+                    {
+                        var json = new Button { Text = "完整 JSON", Width = 100, Height = 30, FlatStyle = FlatStyle.Flat, BackColor = Ui.Surface2, ForeColor = Ui.Text };
+                        json.FlatAppearance.BorderColor = Ui.Border;
+                        json.Click += delegate
+                        {
+                            ShowTextDialog("完整 JSON", (string.IsNullOrEmpty(subtitle) ? "" : subtitle + "    ") + "原始事件", PrettyJson(rawJson), false, null);
+                        };
+                        bar.Controls.Add(json);
+                    }
                 }
                 var wrap = new CheckBox
                 {
@@ -1586,6 +1609,13 @@ namespace VanBotDesktop
 
         void AddTableRow(DateTime ts, string source, string kind, string message)
         {
+            AddTableRow(ts, source, kind, message, null);
+        }
+
+        // rawJson：这一行对应的原始事件（webui-events.jsonl 里那一整行），
+        // 消息内容在表格里只显示摘要，图片/文件这类要回原始 JSON 才看得到真实字段。
+        void AddTableRow(DateTime ts, string source, string kind, string message, string rawJson)
+        {
             if (logGrid == null || logGrid.IsDisposed) return;
             logSeq++;
             bool follow = true;
@@ -1606,6 +1636,8 @@ namespace VanBotDesktop
                 DataGridViewRow row = logGrid.Rows[index];
                 if (IsBlockArt(message)) StyleBlockRow(row);
                 else if (IsAsciiArtLine(message)) StyleConsoleRow(row);
+                // 原始事件挂在行上，右键「查看完整内容」里才有完整 JSON 可看
+                if (!string.IsNullOrEmpty(rawJson)) row.Tag = rawJson;
                 if (logFilter.Length > 0 && !RowMatchesFilter(row))
                     row.Visible = false;
                 if (logGrid.Rows.Count > 600) logGrid.Rows.RemoveAt(0);
@@ -1972,7 +2004,10 @@ namespace VanBotDesktop
                 string source = string.IsNullOrEmpty(botId) ? "消息" : "消息/" + botId;
                 string kind = direction == "out" ? "发送" : "接收";
                 string message = (target.Length > 0 ? "[" + target + "] " : "") + who + ": " + content;
-                AddTableRow(ts, source, kind, message);
+                // 表格里只放摘要（内容还被截到 600 字），原始行留一份给「完整 JSON」，
+                // 图片/文件/富媒体消息的真实字段只有原始事件里有。过大的行不缓存，免得几千行占满内存。
+                string raw = line.Length <= 256 * 1024 ? line : null;
+                AddTableRow(ts, source, kind, message, raw);
             }
             catch { }
         }
