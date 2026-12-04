@@ -689,7 +689,10 @@ namespace VanBotDesktop
         }
 
         // 删除所选插件：
-        //   ts / dev / legacy 这类脚本插件 —— 只从 config.json 移除条目（文件用户自己管，传统行为）
+        //   ts / dev / legacy 这类脚本插件 —— 文件（以及插件的同名附属目录）挪到
+        //                                      data\removed-plugins 备份。只删 config 条目的话
+        //                                      文件还在 plugin 目录里，刷新一次又回到列表，
+        //                                      用起来就是「删不掉」。
         //   mc / xlz 这类 DLL 插件    —— 连 DLL 文件一起删（DLL 是用户拖进来的，不删等于没删）
         // DLL 在框架运行时被占用，删不掉，所以会先停框架；仍删不掉就挪到
         // data\removed-plugins\ 备份，绝不静默失败。
@@ -698,14 +701,14 @@ namespace VanBotDesktop
             var rows = SelectedRows(pluginsTable);
             if (rows.Count == 0 && anchor == null) { Msg("先在插件列表里选中要删除的插件"); return; }
 
-            var names = new List<string>();       // 只移除配置条目
-            var dlls = new List<PluginInfo>();    // 连文件一起删（mc/xlz 的 DLL、txt 词库）
+            var scripts = new List<PluginInfo>();  // 脚本插件：文件挪备份
+            var dlls = new List<PluginInfo>();     // 连文件一起删（mc/xlz 的 DLL、txt 词库）
             foreach (var r in rows)
             {
                 var p = r.Tag as PluginInfo;
                 if (p == null) continue;
                 if (p.Kind == "mc" || p.Kind == "xlz" || p.Kind == "txt") dlls.Add(p);
-                else names.Add(p.Name);
+                else scripts.Add(p);
             }
             // 右键点在没选中的行上：就删这一行（和其它右键操作一致）
             if (anchor != null)
@@ -714,30 +717,32 @@ namespace VanBotDesktop
                 foreach (var r in rows) if (ReferenceEquals(r.Tag, anchor)) inRows = true;
                 if (!inRows)
                 {
-                    names.Clear();
+                    scripts.Clear();
                     dlls.Clear();
                     if (anchor.Kind == "mc" || anchor.Kind == "xlz" || anchor.Kind == "txt") dlls.Add(anchor);
-                    else names.Add(anchor.Name);
+                    else scripts.Add(anchor);
                 }
             }
-            if (names.Count == 0 && dlls.Count == 0) return;
+            if (scripts.Count == 0 && dlls.Count == 0) return;
 
             var lines = new List<string>();
-            foreach (var n in names) lines.Add("· " + n);
+            foreach (var s in scripts)
+                lines.Add("· " + s.Name + (s.Kind == "dev" ? "（整个插件目录移到 data\\removed-plugins 备份）" : "（插件文件与同名目录移到 data\\removed-plugins 备份，可找回）"));
             foreach (var d in dlls)
                 lines.Add("· " + d.Name + (d.Kind == "txt" ? "（词库 .txt 移到 data\\removed-plugins 备份，可找回）" : "（连同 DLL 文件一起删）"));
             bool hasDll = false;
             foreach (var d in dlls) if (d.Kind == "mc" || d.Kind == "xlz") hasDll = true;
-            bool running = hasDll && FrameworkRunning();
-            var ask = "确定删除以下 " + (names.Count + dlls.Count) + " 个插件？\n" + string.Join("\n", lines.ToArray());
-            if (running) ask += "\n\n框架正在运行，DLL 被占用，删除前会先停掉框架。";
+            // 脚本插件删的是文件，框架跑着也能删，但已加载的模块要重启才会真的退出
+            bool running = FrameworkRunning() && (hasDll || scripts.Count > 0);
+            var ask = "确定删除以下 " + (scripts.Count + dlls.Count) + " 个插件？\n" + string.Join("\n", lines.ToArray());
+            if (running) ask += "\n\n框架正在运行，删除后要重启一次框架，已经在跑的插件才会真正退出。";
             if (MessageBox.Show(this, ask, "删除确认", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
 
             string bak;
             try
             {
                 var doc = ConfigDoc.Load(homeDir);
-                foreach (var n in names) doc.RemovePlugin(n);
+                foreach (var s in scripts) doc.RemovePlugin(s.Name);
                 foreach (var d in dlls) doc.RemovePlugin(d.Name);
                 bak = doc.Save();
             }
@@ -745,48 +750,85 @@ namespace VanBotDesktop
 
             string failed = "";
             bool stopped = false;
-            if (dlls.Count > 0)
+            var trashDir = Path.Combine(homeDir, Path.Combine("data", "removed-plugins"));
+            var bad = new List<string>();
+            if (dlls.Count > 0 && running)
             {
-                if (running)
+                try { runner.Stop(); stopped = true; } catch { }
+                Thread.Sleep(800);
+            }
+            // 脚本插件：文件挪走，列表才不会刷新一下又冒出来
+            foreach (var s in scripts)
+            {
+                try { MovePluginToTrash(s, trashDir); }
+                catch (Exception ex2) { bad.Add("· " + s.Name + "：" + ex2.Message); }
+            }
+            foreach (var d in dlls)
+            {
+                // 词库是用户数据，不做永久删除：统一挪到 data\removed-plugins 里
+                if (d.Kind != "txt")
                 {
-                    try { runner.Stop(); stopped = true; } catch { }
-                    Thread.Sleep(800);
-                }
-                var trashDir = Path.Combine(homeDir, Path.Combine("data", "removed-plugins"));
-                var bad = new List<string>();
-                foreach (var d in dlls)
-                {
-                    // 词库是用户数据，不做永久删除：统一挪到 data\removed-plugins 里
-                    if (d.Kind != "txt")
-                    {
-                        try
-                        {
-                            if (File.Exists(d.File)) File.Delete(d.File);
-                            continue;
-                        }
-                        catch { }
-                    }
-                    // 还被占用 / 需要备份：挪走，至少插件不会再被加载
                     try
                     {
-                        if (!Directory.Exists(trashDir)) Directory.CreateDirectory(trashDir);
-                        var dst = Path.Combine(trashDir, Path.GetFileNameWithoutExtension(d.File) + "-" +
-                            DateTime.Now.ToString("yyyyMMdd-HHmmss") + Path.GetExtension(d.File));
-                        File.Move(d.File, dst);
+                        if (File.Exists(d.File)) File.Delete(d.File);
+                        continue;
                     }
-                    catch (Exception ex2)
-                    {
-                        bad.Add("· " + d.Name + "：" + ex2.Message);
-                    }
+                    catch { }
                 }
-                if (bad.Count > 0)
-                    failed = "config 里已经移除，但这些文件删不掉（可能仍被占用）：\n" + string.Join("\n", bad.ToArray()) +
-                        "\n\n把框架完全停掉（或重启一次电脑）后再删一次即可。";
+                // 还被占用 / 需要备份：挪走，至少插件不会再被加载
+                try
+                {
+                    if (!Directory.Exists(trashDir)) Directory.CreateDirectory(trashDir);
+                    var dst = Path.Combine(trashDir, Path.GetFileNameWithoutExtension(d.File) + "-" +
+                        DateTime.Now.ToString("yyyyMMdd-HHmmss") + Path.GetExtension(d.File));
+                    File.Move(d.File, dst);
+                }
+                catch (Exception ex2)
+                {
+                    bad.Add("· " + d.Name + "：" + ex2.Message);
+                }
             }
+            if (bad.Count > 0)
+                failed = "config 里已经移除，但这些文件删不掉（可能仍被占用）：\n" + string.Join("\n", bad.ToArray()) +
+                    "\n\n把框架完全停掉（或重启一次电脑）后再删一次即可。";
 
-            AfterConfigSaved(bak, names.Count + dlls.Count + " 个插件");
+            AfterConfigSaved(bak, scripts.Count + dlls.Count + " 个插件");
             if (stopped) WriteLog("[ui] 为了删掉占用的 DLL，框架已停止；点「启动」重新运行", Ui.Amber);
             if (failed.Length > 0) Msg(failed);
+        }
+
+        // 脚本插件连同它的同名附属目录（keyword.ts 配 keyword\ 这种）一起挪到备份目录。
+        // 只删 .ts 不删附属目录会留残骸；只删 config 条目的话文件还在，刷新一次就复活。
+        // 同名的 .ts / .js 两份也要一起挪，否则剩下的那份照样被加载。
+        void MovePluginToTrash(PluginInfo p, string trashDir)
+        {
+            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            if (!Directory.Exists(trashDir)) Directory.CreateDirectory(trashDir);
+
+            if (p.Kind == "dev")
+            {
+                var pluginDir = Path.GetDirectoryName(p.File);
+                if (string.IsNullOrEmpty(pluginDir) || !Directory.Exists(pluginDir)) return;
+                Directory.Move(pluginDir, Path.Combine(trashDir, Path.GetFileName(pluginDir) + "-" + stamp));
+                return;
+            }
+
+            var file = p.File;
+            if (string.IsNullOrEmpty(file)) return;
+            var dirPath = Path.GetDirectoryName(file);
+            var baseName = Path.GetFileNameWithoutExtension(file);
+
+            if (File.Exists(file))
+                File.Move(file, Path.Combine(trashDir, baseName + "-" + stamp + Path.GetExtension(file)));
+
+            var ext = Path.GetExtension(file).ToLowerInvariant();
+            var twin = Path.Combine(dirPath, baseName + (ext == ".ts" ? ".js" : ".ts"));
+            if (File.Exists(twin))
+                File.Move(twin, Path.Combine(trashDir, baseName + "-" + stamp + Path.GetExtension(twin)));
+
+            var side = Path.Combine(dirPath, baseName);
+            if (Directory.Exists(side))
+                Directory.Move(side, Path.Combine(trashDir, baseName + "-dir-" + stamp));
         }
 
         void LoadTheme()
