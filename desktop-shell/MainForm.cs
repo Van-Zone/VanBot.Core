@@ -1291,6 +1291,8 @@ namespace VanBotDesktop
             // 解析不出来就当普通文本，chip 不出现，不额外制造一个空窗口
             Dictionary<string, object> evt = null;
             List<object> segs = null;
+            string uid = "";
+            string nick = "";
             if (!string.IsNullOrEmpty(rawJson))
             {
                 try
@@ -1298,6 +1300,8 @@ namespace VanBotDesktop
                     evt = MiniJson.AsMap(MiniJson.Parse(rawJson));
                     var d = MiniJson.AsMap(evt.ContainsKey("data") ? evt["data"] : null);
                     segs = MiniJson.AsList(d.ContainsKey("segments") ? d["segments"] : null);
+                    uid = MiniJson.Str(d, "userId", "");
+                    nick = MiniJson.Str(d, "nickname", "");
                 }
                 catch { evt = null; segs = null; }
             }
@@ -1315,6 +1319,9 @@ namespace VanBotDesktop
                 f.BackColor = Ui.Surface;
                 f.ForeColor = Ui.Text;
                 f.Font = Ui.Font(9.5f, FontStyle.Regular);
+                // 不设 Icon 的话标题栏挂的是系统通用图标，看着像别人的程序；用 exe 自己的 app.ico
+                try { f.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); }
+                catch { f.ShowIcon = false; }
 
                 var box = new TextBox
                 {
@@ -1367,17 +1374,18 @@ namespace VanBotDesktop
                     copy.FlatAppearance.BorderColor = Ui.Border;
                     copy.Click += delegate { Clipboard.SetText(box.Text); };
                     bar.Controls.Add(copy);
-                    // 消息行才有原始事件：摘要看不全的图片/文件/富媒体字段，在这个窗口里
-                    if (!string.IsNullOrEmpty(rawJson))
+                    // 原始日志已经挪到上面的段标签里了，这个位置留给「草稿」：内容搬到可编辑窗口去改
+                    var draft = new Button { Text = "草稿", Width = 88, Height = 30, FlatStyle = FlatStyle.Flat, BackColor = Ui.Surface2, ForeColor = Ui.Text };
+                    draft.FlatAppearance.BorderColor = Ui.Border;
+                    draft.Click += delegate
                     {
-                        var json = new Button { Text = "原始日志", Width = 96, Height = 30, FlatStyle = FlatStyle.Flat, BackColor = Ui.Surface2, ForeColor = Ui.Text };
-                        json.FlatAppearance.BorderColor = Ui.Border;
-                        json.Click += delegate
-                        {
-                            ShowTextDialog("原始日志", (string.IsNullOrEmpty(subtitle) ? "" : subtitle + "    ") + "原始事件", PrettyJson(rawJson), false, null);
-                        };
-                        bar.Controls.Add(json);
-                    }
+                        // 先把当前窗口关掉再开编辑窗口：ShowDialog 嵌套关闭时父窗口仍在模态栈里，
+                        // 直接顺序调用会卡住新窗口的消息循环，交给主窗口的消息队列更稳
+                        string keep = box.Text;
+                        f.Close();
+                        BeginInvoke((Action)delegate { ShowTextDialog("内容移到草稿", subtitle, keep, true, null); });
+                    };
+                    bar.Controls.Add(draft);
                 }
                 var wrap = new CheckBox
                 {
@@ -1436,7 +1444,10 @@ namespace VanBotDesktop
                         group.Add(b);
                         return b;
                     };
+                    // 摘要里只有昵称，对不上用户 id；排查转发、艾特、拉黑这类问题最先要的就是它
                     string summary = text;
+                    if (uid.Length > 0)
+                        summary = summary + "\r\n\r\n发送者：" + (nick.Length > 0 ? nick + " " : "") + "（用户 ID " + uid + "）";
                     var first = mk("摘要");
                     first.Click += delegate { mark(first); box.Text = summary; };
                     chips.Controls.Add(first);
