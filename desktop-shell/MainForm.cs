@@ -1249,6 +1249,30 @@ namespace VanBotDesktop
             ShowLogContent(true);
         }
 
+        // 消息段的类型标签，跟 WebUI 的 chip 对齐，两边对着看不会错位
+        static string SegLabel(string type)
+        {
+            switch (type)
+            {
+                case "image": return "[图片]";
+                case "file": return "[文件]";
+                case "video": return "[视频]";
+                case "record": return "[语音]";
+                case "face":
+                case "mface": return "[表情]";
+                case "at": return "[@]";
+                case "reply": return "[回复]";
+                case "forward": return "[转发]";
+                case "json":
+                case "xml": return "[卡片]";
+                case "markdown": return "[Markdown]";
+                case "button": return "[按钮]";
+                case "notice": return "[通知]";
+                case "interaction": return "[交互]";
+                default: return "[" + type + "]";
+            }
+        }
+
         // 原始事件在一行里，格式化后才看得懂结构；解析失败就原样给出，不做二次加工
         static string PrettyJson(string raw)
         {
@@ -1263,6 +1287,20 @@ namespace VanBotDesktop
 
         void ShowTextDialog(string title, string subtitle, string text, bool editable, string rawJson)
         {
+            // 原始事件里带着 segments，图片/文件/at 这些字段只有分段里有；
+            // 解析不出来就当普通文本，chip 不出现，不额外制造一个空窗口
+            Dictionary<string, object> evt = null;
+            List<object> segs = null;
+            if (!string.IsNullOrEmpty(rawJson))
+            {
+                try
+                {
+                    evt = MiniJson.AsMap(MiniJson.Parse(rawJson));
+                    var d = MiniJson.AsMap(evt.ContainsKey("data") ? evt["data"] : null);
+                    segs = MiniJson.AsList(d.ContainsKey("segments") ? d["segments"] : null);
+                }
+                catch { evt = null; segs = null; }
+            }
             using (var f = new Form())
             {
                 f.Text = title;
@@ -1332,11 +1370,11 @@ namespace VanBotDesktop
                     // 消息行才有原始事件：摘要看不全的图片/文件/富媒体字段，在这个窗口里
                     if (!string.IsNullOrEmpty(rawJson))
                     {
-                        var json = new Button { Text = "完整 JSON", Width = 100, Height = 30, FlatStyle = FlatStyle.Flat, BackColor = Ui.Surface2, ForeColor = Ui.Text };
+                        var json = new Button { Text = "原始日志", Width = 96, Height = 30, FlatStyle = FlatStyle.Flat, BackColor = Ui.Surface2, ForeColor = Ui.Text };
                         json.FlatAppearance.BorderColor = Ui.Border;
                         json.Click += delegate
                         {
-                            ShowTextDialog("完整 JSON", (string.IsNullOrEmpty(subtitle) ? "" : subtitle + "    ") + "原始事件", PrettyJson(rawJson), false, null);
+                            ShowTextDialog("原始日志", (string.IsNullOrEmpty(subtitle) ? "" : subtitle + "    ") + "原始事件", PrettyJson(rawJson), false, null);
                         };
                         bar.Controls.Add(json);
                     }
@@ -1358,6 +1396,69 @@ namespace VanBotDesktop
 
                 f.Controls.Add(box);
                 f.Controls.Add(bar);
+                if (evt != null)
+                {
+                    // 仿 WebUI 的事件详情：非文本段各给一个可点标签，点了就把正文换成那一段的 JSON。
+                    // 摘要永远是截断过的，看图片/文件/at 的真实字段只能从这里进去
+                    var chips = new FlowLayoutPanel
+                    {
+                        Dock = DockStyle.Top,
+                        Height = 42,
+                        Padding = new Padding(10, 8, 10, 0),
+                        BackColor = Ui.Surface,
+                        WrapContents = false,
+                        AutoScroll = true,
+                    };
+                    var group = new List<Button>();
+                    Action<Button> mark = delegate(Button on)
+                    {
+                        foreach (var b in group)
+                        {
+                            bool active = b == on;
+                            b.BackColor = active ? Ui.Accent : Ui.Surface2;
+                            b.ForeColor = active ? Color.White : Ui.Text;
+                        }
+                    };
+                    Func<string, Button> mk = delegate(string label)
+                    {
+                        var b = new Button
+                        {
+                            Text = label,
+                            AutoSize = true,
+                            MinimumSize = new Size(0, 26),
+                            FlatStyle = FlatStyle.Flat,
+                            BackColor = Ui.Surface2,
+                            ForeColor = Ui.Text,
+                            Margin = new Padding(0, 0, 6, 0),
+                            Padding = new Padding(8, 0, 8, 0),
+                        };
+                        b.FlatAppearance.BorderColor = Ui.Border;
+                        group.Add(b);
+                        return b;
+                    };
+                    string summary = text;
+                    var first = mk("摘要");
+                    first.Click += delegate { mark(first); box.Text = summary; };
+                    chips.Controls.Add(first);
+                    mark(first);
+                    if (segs != null)
+                    {
+                        for (int i = 0; i < segs.Count; i++)
+                        {
+                            var seg = MiniJson.AsMap(segs[i]);
+                            string t = MiniJson.Str(seg, "type", "text");
+                            if (t == "text") continue;
+                            var chip = mk(SegLabel(t) + " " + (i + 1).ToString());
+                            int idx = i;
+                            chip.Click += delegate { mark(chip); box.Text = PrettyJson(JsonWrite.Serialize(segs[idx])); };
+                            chips.Controls.Add(chip);
+                        }
+                    }
+                    var raws = mk("原始日志");
+                    raws.Click += delegate { mark(raws); box.Text = PrettyJson(rawJson); };
+                    chips.Controls.Add(raws);
+                    f.Controls.Add(chips);
+                }
                 if (!string.IsNullOrEmpty(subtitle))
                 {
                     var head = new Label
