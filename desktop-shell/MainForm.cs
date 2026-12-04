@@ -1291,8 +1291,6 @@ namespace VanBotDesktop
             // 解析不出来就当普通文本，chip 不出现，不额外制造一个空窗口
             Dictionary<string, object> evt = null;
             List<object> segs = null;
-            string uid = "";
-            string nick = "";
             if (!string.IsNullOrEmpty(rawJson))
             {
                 try
@@ -1300,8 +1298,6 @@ namespace VanBotDesktop
                     evt = MiniJson.AsMap(MiniJson.Parse(rawJson));
                     var d = MiniJson.AsMap(evt.ContainsKey("data") ? evt["data"] : null);
                     segs = MiniJson.AsList(d.ContainsKey("segments") ? d["segments"] : null);
-                    uid = MiniJson.Str(d, "userId", "");
-                    nick = MiniJson.Str(d, "nickname", "");
                 }
                 catch { evt = null; segs = null; }
             }
@@ -1444,10 +1440,7 @@ namespace VanBotDesktop
                         group.Add(b);
                         return b;
                     };
-                    // 摘要里只有昵称，对不上用户 id；排查转发、艾特、拉黑这类问题最先要的就是它
                     string summary = text;
-                    if (uid.Length > 0)
-                        summary = summary + "\r\n\r\n发送者：" + (nick.Length > 0 ? nick + " " : "") + "（用户 ID " + uid + "）";
                     var first = mk("摘要");
                     first.Click += delegate { mark(first); box.Text = summary; };
                     chips.Controls.Add(first);
