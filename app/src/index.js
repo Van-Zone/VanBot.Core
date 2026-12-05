@@ -1,5 +1,8 @@
+// 必须第一个 import：在 webui 劫持 console 之前装好写盘 tee，
+// 否则 webui 绑定到的 original 是原生 console，内核日志不会落盘
+import "./core/fileLog.js";
 import { readFile, writeFile } from "fs/promises";
-import { watch, existsSync, readFileSync, unlinkSync, writeFileSync, mkdirSync, readdirSync, chmodSync } from "fs";
+import { watch, existsSync, readFileSync, unlinkSync, writeFileSync, mkdirSync, readdirSync, chmodSync, statSync } from "fs";
 import { join } from "path";
 import { fileURLToPath } from "node:url";
 import os from "os";
@@ -20,6 +23,8 @@ let liveConfig;
 const LOCK_FILE = join(APP_ROOT, "data", ".vanbot.lock");
 // 当前进程是否持有单实例锁（重复实例退出时不删除锁，避免误删首个实例的锁）
 let lockOwner = false;
+// 锁心跳定时器：持锁期间定期刷新 mtime，用来区分"真的在跑"和"PID 被别的进程复用"
+let lockBeat = null;
 // 检查 PID 对应的进程是否存活（Windows/Linux 通用）
 function isPidAlive(pid) {
     try {
@@ -30,21 +35,38 @@ function isPidAlive(pid) {
         return err?.code === "EPERM"; // 存在但无权访问
     }
 }
-// 获取单实例锁：已有存活实例则退出
+// 获取单实例锁：已有存活实例则退出。
+// 只存 PID 会被 PID 复用骗到（旧 PID 恰好被别的进程占用 → 误判"已在运行"）。
+// 所以锁里带启动时间，并且持锁期间每 30 秒刷新一次文件时间当心跳：
+// PID 活着但心跳停了 90 秒以上，说明是残留文件，直接接管。
 function acquireSingleInstance() {
     try {
         if (existsSync(LOCK_FILE)) {
-            const oldPid = parseInt(readFileSync(LOCK_FILE, "utf8"), 10);
-            if (oldPid && oldPid !== process.pid && isPidAlive(oldPid)) {
+            let oldPid = 0;
+            let beatAge = Infinity;
+            try {
+                const raw = readFileSync(LOCK_FILE, "utf8").trim();
+                oldPid = raw.startsWith("{") ? Number(JSON.parse(raw).pid) || 0 : parseInt(raw, 10) || 0;
+                beatAge = Date.now() - statSync(LOCK_FILE).mtimeMs;
+            }
+            catch { /* 锁文件损坏就按残留处理 */ }
+            if (oldPid && oldPid !== process.pid && isPidAlive(oldPid) && beatAge < 90000) {
                 console.error(`[启动] 检测到已有 VanBot.Core 实例在运行 (PID ${oldPid})，禁止重复启动，程序退出。`);
                 console.error(`[启动] 如需重启请先关闭旧实例。`);
                 process.exit(1);
             }
-            console.log(`[启动] 检测到残留锁文件（PID ${oldPid} 已退出），接管。`);
+            if (oldPid)
+                console.log(`[启动] 接管残留锁（PID ${oldPid}，上次心跳 ${Math.round(beatAge / 1000)} 秒前）`);
         }
         mkdirSync(join(APP_ROOT, "data"), { recursive: true });
-        writeFileSync(LOCK_FILE, String(process.pid), "utf8");
+        const payload = JSON.stringify({ pid: process.pid, start: Date.now(), exe: process.execPath });
+        writeFileSync(LOCK_FILE, payload, "utf8");
         lockOwner = true;
+        lockBeat = setInterval(() => {
+            try { writeFileSync(LOCK_FILE, payload, "utf8"); }
+            catch { /* 写不进去下次再试，不影响运行 */ }
+        }, 30000);
+        if (typeof lockBeat.unref === "function") lockBeat.unref();
     }
     catch (err) {
         console.error("[启动] 写入单实例锁失败（不影响启动）:", err);
@@ -55,6 +77,8 @@ function releaseSingleInstance() {
     if (!lockOwner)
         return;
     try {
+        if (lockBeat)
+            clearInterval(lockBeat);
         unlinkSync(LOCK_FILE);
     }
     catch {
@@ -399,6 +423,28 @@ async function bootstrap() {
         console.log("[关闭] 全部资源已释放，程序退出");
         process.exit(0);
     };
+    // 7×24 挂机保护：未捕获异常默认会带走整个进程，一个插件的异步错误就能让全部机器人掉线。
+    // 这里只记录并继续跑；但一分钟内爆太多次说明进程状态已经不可信，主动退出让桌面壳重启框架
+    let crashLock = false;
+    const crashWindow = [];
+    const noteCrash = (kind, err) => {
+        const now = Date.now();
+        crashWindow.push(now);
+        while (crashWindow.length > 0 && now - crashWindow[0] > 60000)
+            crashWindow.shift();
+        console.error(`[异常] ${kind}（近 60 秒第 ${crashWindow.length} 次）:`, err);
+        if (crashWindow.length >= 20 && !crashLock) {
+            crashLock = true;
+            console.error("[异常] 一分钟内异常过多，进程状态不可信，准备退出（桌面端会自动重启框架）");
+            shutdown("crash-loop").catch(() => process.exit(1));
+        }
+    };
+    process.on("unhandledRejection", (reason) => {
+        noteCrash("未处理的 Promise 拒绝", reason instanceof Error ? reason.stack ?? reason.message : reason);
+    });
+    process.on("uncaughtException", (err, origin) => {
+        noteCrash(`未捕获异常（${origin}）`, err?.stack ?? err);
+    });
     // 进程退出时释放单实例锁（仅持锁进程）
     process.on("exit", releaseSingleInstance);
     process.on("SIGINT", () => shutdown("SIGINT"));

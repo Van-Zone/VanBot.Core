@@ -81,7 +81,7 @@ namespace VanBotDesktop
                 Left = 0,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 Back = Ui.Surface2,
-                BackHover = Color.FromArgb(38, 43, 51),
+                BackHover = Ui.Hover,
                 TextColor = Ui.Text,
             };
             close.Click += delegate { Close(); };

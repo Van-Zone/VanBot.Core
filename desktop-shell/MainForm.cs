@@ -280,11 +280,11 @@ namespace VanBotDesktop
                 Location = new Point((ClientSize.Width - 244) / 2, 40),
                 BackColor = Color.Transparent,
             };
-            btnTheme = new RButton("夜间") { Size = new Size(60, 30), Location = new Point(0, 0), Back = Ui.Surface2, BackHover = Theme.IsDark ? Color.FromArgb(38, 43, 51) : Color.FromArgb(222, 228, 237), TextColor = Ui.Text };
+            btnTheme = new RButton("夜间") { Size = new Size(60, 30), Location = new Point(0, 0), Back = Ui.Surface2, BackHover = Theme.IsDark ? Ui.Hover : Color.FromArgb(222, 228, 237), TextColor = Ui.Text };
             btnTheme.Click += delegate { ToggleTheme(); };
             btnTheme.Text = Theme.IsDark ? "白天" : "夜间";
             btnStart = new RButton("启动") { Size = new Size(84, 30), Location = new Point(68, 0) };
-            btnStop = new RButton("停止") { Size = new Size(84, 30), Location = new Point(160, 0), Back = Ui.Surface2, BackHover = Color.FromArgb(38, 43, 51), TextColor = Ui.Text };
+            btnStop = new RButton("停止") { Size = new Size(84, 30), Location = new Point(160, 0), Back = Ui.Surface2, BackHover = Ui.Hover, TextColor = Ui.Text };
             mid.Controls.Add(btnTheme);
             mid.Controls.Add(btnStart);
             mid.Controls.Add(btnStop);
@@ -849,18 +849,21 @@ namespace VanBotDesktop
         void ApplyTheme(bool dark)
         {
             var oldColors = new[] { Ui.Bg, Ui.Rail, Ui.Surface, Ui.Surface2, Ui.Border, Ui.Text, Ui.Muted, Ui.Dim, Ui.Accent, Ui.Green, Ui.Amber, Ui.Red, Ui.Teal };
+            // 悬停色不在调色板里，单独记一份：不然切换后所有按钮的 hover 还停留在旧主题的深色
+            var oldHover = Ui.Hover;
             Theme.Apply(dark ? Theme.Mode.Dark : Theme.Mode.Light);
             var newColors = new[] { Ui.Bg, Ui.Rail, Ui.Surface, Ui.Surface2, Ui.Border, Ui.Text, Ui.Muted, Ui.Dim, Ui.Accent, Ui.Green, Ui.Amber, Ui.Red, Ui.Teal };
+            var newHover = Ui.Hover;
 
             BackColor = Ui.Bg;
             ForeColor = Ui.Text;
-            Remap(this, oldColors, newColors);
+            Remap(this, oldColors, newColors, oldHover, newHover);
             RemapMenu(botsMenu, oldColors, newColors);
             RemapMenu(pluginsMenu, oldColors, newColors);
             RemapMenu(logMenu, oldColors, newColors);
             btnTheme.Text = dark ? "白天" : "夜间";
             btnTheme.Back = Ui.Surface2;
-            btnTheme.BackHover = dark ? Color.FromArgb(38, 43, 51) : Color.FromArgb(222, 228, 237);
+            btnTheme.BackHover = Ui.Hover;
             btnTheme.TextColor = Ui.Text;
             btnTheme.Invalidate();
             try { SetWindowTheme(logBox.Handle, dark ? "DarkMode_Explorer" : null, null); } catch { }
@@ -932,18 +935,26 @@ namespace VanBotDesktop
 
         void Remap(Control c, Color[] from, Color[] to)
         {
+            Remap(c, from, to, Color.Empty, Color.Empty);
+        }
+
+        void Remap(Control c, Color[] from, Color[] to, Color oldHover, Color newHover)
+        {
             if (c.BackColor != Color.Transparent) c.BackColor = MapColor(c.BackColor, from, to);
             c.ForeColor = MapColor(c.ForeColor, from, to);
             var rb = c as RButton;
             if (rb != null)
             {
                 rb.Back = MapColor(rb.Back, from, to);
-                rb.BackHover = MapColor(rb.BackHover, from, to);
+                // 悬停色单独映射，否则写死/缓存下来的旧值会让白天主题的按钮悬停变黑
+                var hover = rb.BackHover;
+                rb.BackHover = oldHover.IsEmpty ? MapColor(hover, from, to)
+                    : (hover.ToArgb() == oldHover.ToArgb() ? newHover : MapColor(hover, from, to));
                 rb.TextColor = MapColor(rb.TextColor, from, to);
             }
             var rtb = c as RichTextBox;
             if (rtb != null) { rtb.BackColor = Ui.Surface2; rtb.ForeColor = Ui.Text; }
-            foreach (Control ch in c.Controls) Remap(ch, from, to);
+            foreach (Control ch in c.Controls) Remap(ch, from, to, oldHover, newHover);
         }
 
         void RemapMenu(ContextMenuStrip m, Color[] from, Color[] to)
@@ -2632,9 +2643,9 @@ namespace VanBotDesktop
                 AutoSize = true,
                 Location = new Point(2, 12),
             };
-            var btnClear = new RButton("清空") { Size = new Size(72, 28), Location = new Point(96, 6), Back = Ui.Surface2, BackHover = Color.FromArgb(38, 43, 51), TextColor = Ui.Text };
+            var btnClear = new RButton("清空") { Size = new Size(72, 28), Location = new Point(96, 6), Back = Ui.Surface2, BackHover = Ui.Hover, TextColor = Ui.Text };
             btnClear.Click += delegate { logBox.Clear(); };
-            var btnSave = new RButton("导出") { Size = new Size(72, 28), Location = new Point(176, 6), Back = Ui.Surface2, BackHover = Color.FromArgb(38, 43, 51), TextColor = Ui.Text };
+            var btnSave = new RButton("导出") { Size = new Size(72, 28), Location = new Point(176, 6), Back = Ui.Surface2, BackHover = Ui.Hover, TextColor = Ui.Text };
             btnSave.Click += delegate { SaveLog(); };
             bar.Controls.Add(chkAutoScroll);
             bar.Controls.Add(btnClear);
@@ -2779,7 +2790,7 @@ namespace VanBotDesktop
             {
                 Size = new Size(120, 30),
                 Back = Ui.Surface2,
-                BackHover = Color.FromArgb(38, 43, 51),
+                BackHover = Ui.Hover,
                 TextColor = Ui.Text,
                 Margin = new Padding(0, 0, 8, 0),
             };

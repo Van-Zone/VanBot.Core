@@ -21,6 +21,8 @@ namespace VanBotDesktop
         public static Color Amber { get { return Theme.Amber; } }
         public static Color Red { get { return Theme.Red; } }
         public static Color Teal { get { return Theme.Teal; } }
+        // 按钮悬停底色：跟主题走，不要在控件里写死颜色
+        public static Color Hover { get { return Theme.Hover; } }
 
         public static Font Font(float size, FontStyle style)
         {

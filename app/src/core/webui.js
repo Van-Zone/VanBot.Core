@@ -13,6 +13,7 @@ import { buildDesktopStatus } from "./desktopStatus.js";
 import { APP_ROOT, DEV_DIR, PLUGIN_DIR } from "./paths.js";
 import { get_bot } from "./botRegistry.js";
 import { isSafeName, safeJoin, filterSafeDependencies } from "./pathSafety.js";
+import { sha256Hex } from "./integrity.js";
 import { scanPluginSource } from "./securityScan.js";
 import { isLoopbackAddress, isLoopbackHost, loadPasswordRecord, parseCookie, savePasswordRecord, validatePassword, verifyPassword, } from "./webuiAuth.js";
 import { describeAi, generateDevPlugin, normalizeAiPatch, probeAi } from "./aiDev.js";
@@ -779,6 +780,30 @@ function devSandboxStatus(bots) {
         botId: String(item?.botId ?? "sandbox"),
     };
 }
+// 清单里的文件列表：老格式是字符串数组，新格式允许 { path, sha256 }，两种都认
+function marketFiles(target) {
+    const files = Array.isArray(target?.files) ? target.files : [];
+    return files
+        .map((f) => (typeof f === "string" ? f : f && typeof f.path === "string" ? f.path : ""))
+        .filter(Boolean);
+}
+// 单个文件的期望哈希：fileHashes 映射优先，其次 files[].sha256。清单没给就返回空串
+function marketHash(target, rel) {
+    const map = target?.fileHashes;
+    if (map && typeof map === "object" && typeof map[rel] === "string")
+        return map[rel];
+    const files = Array.isArray(target?.files) ? target.files : [];
+    const hit = files.find((f) => f && typeof f === "object" && f.path === rel);
+    return hit && typeof hit.sha256 === "string" ? hit.sha256 : "";
+}
+// 依赖统一入口：--ignore-scripts 是关键，远端清单能指定包名，装上就执行 install 脚本等于给了执行权
+function installMarketDeps(deps) {
+    execSync(`npm install ${deps.join(" ")} --no-audit --no-fund --ignore-scripts --no-package-lock`, {
+        cwd: APP_ROOT,
+        stdio: "pipe",
+        timeout: 180000,
+    });
+}
 async function installAdapter(name, confirm, update = false) {
     if (!isSafeName(name))
         return { ok: false, message: "非法适配器名称" };
@@ -797,7 +822,7 @@ async function installAdapter(name, confirm, update = false) {
         return { ok: false, message: `适配器 ${name} 已安装，请使用更新` };
     if (!installed && update)
         return { ok: false, message: `适配器 ${name} 未安装，无法更新` };
-    const files = Array.isArray(target.files) ? target.files : [];
+    const files = marketFiles(target);
     if (files.length === 0)
         return { ok: false, message: "清单缺少 files" };
     const base = adapterApiBase().replace(/\.json$/i, "");
@@ -819,6 +844,11 @@ async function installAdapter(name, confirm, update = false) {
             if (text.trimStart().startsWith("<!DOCTYPE") && !/\.html?$/i.test(relPath)) {
                 return { ok: false, message: `下载 ${relPath} 失败: 返回了 HTML` };
             }
+            // 清单给了哈希就必须对上：这是市场包唯一的完整性凭据
+            const want = marketHash(target, relPath);
+            if (want && sha256Hex(text) !== want.toLowerCase()) {
+                return { ok: false, message: `校验失败: ${relPath} 与清单 sha256 不一致（可能被改动或清单过期），已中止安装` };
+            }
             downloaded.push({ path: relPath, text });
         }
         catch (e) {
@@ -830,6 +860,35 @@ async function installAdapter(name, confirm, update = false) {
     const report = scanPluginSource(entry?.text ?? "");
     if (report.risk !== "低" && !confirm) {
         return { ok: false, needConfirm: true, report, code: 428, message: `适配器风险等级：${report.risk}，需要确认后${update ? "更新" : "安装"}` };
+    }
+    // 依赖先装：装不上就别动文件，避免"文件已更新、模块缺失"的半成品状态
+    let deps = filterSafeDependencies(target.dependencies);
+    if (!deps.length) {
+        const pkg = downloaded.find((f) => f.path === "package.json");
+        if (pkg) {
+            try {
+                deps = filterSafeDependencies(Object.keys(JSON.parse(pkg.text).dependencies || {}));
+            }
+            catch { /* 清单里的 package.json 坏了就按无依赖处理 */ }
+        }
+    }
+    if (deps.length) {
+        try {
+            installMarketDeps(deps);
+        }
+        catch (e) {
+            const raw = String(e.stderr ?? e.message ?? "")
+                .replace(/\u001b\[[0-9;]*m/g, "")
+                .split("\n")
+                .filter((line) => line.trim())
+                .slice(-3)
+                .join(" ");
+            return {
+                ok: false,
+                code: 500,
+                message: `适配器 ${name} 依赖安装失败（${deps.join(", ")}）：${raw.slice(0, 200)}｜文件未写入，可重试或手动执行 npm install ${deps.join(" ")}`,
+            };
+        }
     }
     // 写入临时目录，再原子替换（更新失败时保留旧版本）
     const parent = adapterDirPath();
@@ -867,35 +926,7 @@ async function installAdapter(name, confirm, update = false) {
         rmSync(staging, { recursive: true, force: true });
         return { ok: false, code: 500, message: `写入适配器失败: ${e.message}` };
     }
-    let deps = filterSafeDependencies(target.dependencies);
-    if (!deps.length) {
-        const manifestPath = join(dest, "package.json");
-        if (existsSync(manifestPath)) {
-            try {
-                deps = filterSafeDependencies(Object.keys(JSON.parse(readFileSync(manifestPath, "utf8")).dependencies || {}));
-            }
-            catch { /* ignore */ }
-        }
-    }
-    if (deps.length) {
-        try {
-            execSync(`npm install ${deps.join(" ")} --no-audit --no-fund`, { cwd: APP_ROOT, stdio: "pipe", timeout: 180000 });
-        }
-        catch (e) {
-            // 依赖装不上时不能报"安装成功"：否则用户重启后只会看到 Cannot find module，无从归因
-            const raw = String(e.stderr ?? e.message ?? "")
-                .replace(/\u001b\[[0-9;]*m/g, "")
-                .split("\n")
-                .filter((line) => line.trim())
-                .slice(-3)
-                .join(" ");
-            return {
-                ok: false,
-                code: 500,
-                message: `适配器 ${name} 文件已写入 src/adapter/${name}/，但依赖安装失败（${deps.join(", ")}）：${raw.slice(0, 200)}｜请检查网络后重试，或手动执行 npm install ${deps.join(" ")}`,
-            };
-        }
-    }
+
     return { ok: true, message: `适配器 ${name} ${update ? "更新" : "安装"}成功（${downloaded.length}/${files.length} 文件，风险：${report.risk}）｜重启框架后生效`, report };
 }
 async function installPlugin(name, confirm, update = false) {
@@ -917,11 +948,11 @@ async function installPlugin(name, confirm, update = false) {
         return { ok: false, message: `插件 ${name} 已安装，请使用更新` };
     if (!installed && update)
         return { ok: false, message: `插件 ${name} 未安装，无法更新` };
-    const files = Array.isArray(target.files) ? target.files : [];
+    const files = marketFiles(target);
     if (files.length === 0)
         return { ok: false, message: "清单缺少 files" };
     const mainRel = files.find((f) => f === `${name}.ts`)
-        ?? files.find((f) => typeof f === "string" && f.endsWith(".ts"))
+        ?? files.find((f) => f.endsWith(".ts"))
         ?? files[0];
     const base = pluginApiBase().replace(/\.json$/i, "");
     // 下载全部插件文件到内存，先扫描主文件再写盘
@@ -941,6 +972,10 @@ async function installPlugin(name, confirm, update = false) {
             if (text.trimStart().startsWith("<!DOCTYPE") && !/\.html?$/i.test(rel)) {
                 return { ok: false, message: `下载 ${rel} 失败: 返回了 HTML` };
             }
+            const want = marketHash(target, rel);
+            if (want && sha256Hex(text) !== want.toLowerCase()) {
+                return { ok: false, message: `校验失败: ${rel} 与清单 sha256 不一致（可能被改动或清单过期），已中止安装` };
+            }
             downloaded.push({ path: rel, text });
         }
         catch (e) {
@@ -952,6 +987,26 @@ async function installPlugin(name, confirm, update = false) {
     const report = scanPluginSource(main.text);
     if (report.risk !== "低" && !confirm) {
         return { ok: false, needConfirm: true, report, code: 428, message: `插件风险等级：${report.risk}，需要确认后${update ? "更新" : "安装"}` };
+    }
+    // 依赖先装，装不上就不写文件
+    const deps = filterSafeDependencies(target.dependencies);
+    if (deps.length) {
+        try {
+            installMarketDeps(deps);
+        }
+        catch (e) {
+            const raw = String(e.stderr ?? e.message ?? "")
+                .replace(/\u001b\[[0-9;]*m/g, "")
+                .split("\n")
+                .filter((line) => line.trim())
+                .slice(-3)
+                .join(" ");
+            return {
+                ok: false,
+                code: 500,
+                message: `插件 ${name} 依赖安装失败（${deps.join(", ")}）：${raw.slice(0, 200)}｜文件未写入，可重试或手动执行 npm install ${deps.join(" ")}`,
+            };
+        }
     }
     mkdirSync(dest, { recursive: true });
     const tmpPath = safeJoin(dest, `.${name}.ts.tmp-${Date.now()}`);
@@ -984,25 +1039,7 @@ async function installPlugin(name, confirm, update = false) {
         mkdirSync(dirname(p), { recursive: true });
         writeFileSync(p, file.text, "utf8");
     }
-    const deps = filterSafeDependencies(target.dependencies);
-    if (deps.length) {
-        try {
-            execSync(`npm install ${deps.join(" ")} --no-audit --no-fund`, { cwd: APP_ROOT, stdio: "pipe", timeout: 180000 });
-        }
-        catch (e) {
-            const raw = String(e.stderr ?? e.message ?? "")
-                .replace(/\u001b\[[0-9;]*m/g, "")
-                .split("\n")
-                .filter((line) => line.trim())
-                .slice(-3)
-                .join(" ");
-            return {
-                ok: false,
-                code: 500,
-                message: `插件 ${name} 文件已写入 plugin/ts/，但依赖安装失败（${deps.join(", ")}）：${raw.slice(0, 200)}｜请检查网络后重试，或手动执行 npm install ${deps.join(" ")}`,
-            };
-        }
-    }
+
     return { ok: true, message: `插件 ${name} ${update ? "更新" : "安装"}成功（风险：${report.risk}）`, report };
 }
 // ─── 前端页面 ───────────────────────────────────────────────────────

@@ -57,6 +57,8 @@ export class PluginManager {
     // 最近一次加载/重载失败原因（WebUI 开发页要回显给写代码的人；
     // 只打终端的话，用户在网页上看到的等于「什么都没发生」）
     loadErrors = new Map();
+    // 插件连续异常次数：挂机场景下不能因为一个插件一直抛错就无限刷日志、拖慢事件循环
+    failures = new Map();
     // 代理 API 工厂：启用 definePlugin 时注入 ctx.api（受权限管控）
     apiFactory;
     constructor(pluginDir, enabledMap, hotReload = true, options = {}) {
@@ -252,7 +254,19 @@ export class PluginManager {
                 if (!hasCapabilities(caps, vp.meta.requiresCapabilities))
                     return;
             }
-            Promise.resolve(onEvent(event, bot)).catch(e => console.error(`[插件:${name}] onEvent 异常:`, e));
+            // 一次成功就清零：只有"连续"失败才说明插件真的坏了，偶发网络错误不该被熔断
+            Promise.resolve(onEvent(event, bot))
+                .then(() => { if (this.failures.has(name)) this.failures.delete(name); })
+                .catch(e => {
+                    const n = (this.failures.get(name) ?? 0) + 1;
+                    this.failures.set(name, n);
+                    console.error(`[插件:${name}] onEvent 异常（连续 ${n} 次）:`, e);
+                    if (n >= 5) {
+                        this.failures.delete(name);
+                        console.error(`[插件:${name}] 连续 ${n} 次异常，已自动停用；修好后在控制台重新启用`);
+                        this.disablePlugin(name).catch(err => console.error(`[插件:${name}] 自动停用失败:`, err));
+                    }
+                });
         };
     }
     // 动态导入模块，按【文件内容哈希】绕过缓存。

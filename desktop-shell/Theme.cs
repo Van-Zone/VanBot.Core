@@ -9,7 +9,7 @@ namespace VanBotDesktop
         public enum Mode { Dark, Light }
 
         public static Mode Current = Mode.Dark;
-        public static Color Bg, Rail, Surface, Surface2, Border, Text, Muted, Dim, Accent, Green, Amber, Red, Teal;
+        public static Color Bg, Rail, Surface, Surface2, Border, Text, Muted, Dim, Accent, Green, Amber, Red, Teal, Hover;
 
         static Theme()
         {
@@ -98,6 +98,8 @@ namespace VanBotDesktop
                 Amber = Color.FromArgb(251, 191, 36);
                 Red = Color.FromArgb(248, 113, 113);
                 Teal = Color.FromArgb(45, 212, 191);
+                // 悬停底色：必须跟主题一起变，写死深色在白天主题下会变成一块黑
+                Hover = Color.FromArgb(38, 43, 51);
             }
             else
             {
@@ -114,6 +116,7 @@ namespace VanBotDesktop
                 Amber = Color.FromArgb(146, 96, 0);
                 Red = Color.FromArgb(194, 48, 48);
                 Teal = Color.FromArgb(14, 150, 140);
+                Hover = Color.FromArgb(222, 228, 237);
             }
         }
     }

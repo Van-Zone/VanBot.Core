@@ -99,7 +99,7 @@ namespace VanBotDesktop
                 Size = new Size(96, 34),
                 Location = new Point(554, 424),
                 Back = Ui.Surface2,
-                BackHover = Color.FromArgb(38, 43, 51),
+                BackHover = Ui.Hover,
                 TextColor = Ui.Text,
             };
             start.Click += delegate { StartRun(); };

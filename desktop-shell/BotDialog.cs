@@ -42,9 +42,16 @@ namespace VanBotDesktop
     public class AdapterDef
     {
         public string Type = "";
+        // schema 顶层的 title：给人看的中文名，缺省时退回目录名
+        public string Label = "";
         public List<AdapterGroup> Groups = new List<AdapterGroup>();
         public List<AdapterField> Fields = new List<AdapterField>();
-        public override string ToString() { return Type; }
+        // 下拉里同时给中文名和目录名：只写目录名的话适配器一多就分不清谁是谁
+        public override string ToString()
+        {
+            if (string.IsNullOrEmpty(Label) || Label == Type) return Type;
+            return Label + "（" + Type + "）";
+        }
     }
 
     public static class AdapterCatalog
@@ -62,9 +69,11 @@ namespace VanBotDesktop
                     if (!File.Exists(schema)) continue;
                     var def = new AdapterDef();
                     def.Type = Path.GetFileName(d);
+                    def.Label = def.Type;
                     try
                     {
                         var root = MiniJson.AsMap(MiniJson.Parse(File.ReadAllText(schema)));
+                        def.Label = MiniJson.Str(root, "title", def.Type);
                         foreach (var go in MiniJson.AsList(Get(root, "groups")))
                         {
                             var gm = MiniJson.AsMap(go);
@@ -204,7 +213,11 @@ namespace VanBotDesktop
             {
                 Location = new Point(120, 114),
                 Size = new Size(300, 28),
-                DropDownStyle = ComboBoxStyle.DropDownList,
+                // 可输入 + 自动补全：适配器一多靠滚轮找人太费劲，打中文名就能筛到
+                DropDownStyle = ComboBoxStyle.DropDown,
+                AutoCompleteMode = AutoCompleteMode.SuggestAppend,
+                AutoCompleteSource = AutoCompleteSource.ListItems,
+                MaxDropDownItems = 12,
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Ui.Surface,
                 ForeColor = Ui.Text,
@@ -252,7 +265,7 @@ namespace VanBotDesktop
             };
 
             var ok = new RButton(title == "新增账号" ? "确认添加" : "保存修改") { Size = new Size(96, 34), Location = new Point(504, 550) };
-            var cancel = new RButton("取消") { Size = new Size(92, 34), Back = Ui.Surface2, BackHover = Color.FromArgb(38, 43, 51), TextColor = Ui.Text, Location = new Point(402, 550) };
+            var cancel = new RButton("取消") { Size = new Size(92, 34), Back = Ui.Surface2, BackHover = Ui.Hover, TextColor = Ui.Text, Location = new Point(402, 550) };
             ok.Click += delegate { Commit(); };
             cancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
 
@@ -298,7 +311,16 @@ namespace VanBotDesktop
 
         AdapterDef CurrentAdapter()
         {
-            return typeBox.SelectedItem as AdapterDef;
+            var hit = typeBox.SelectedItem as AdapterDef;
+            if (hit != null) return hit;
+            // 下拉改成可输入检索后，手敲的字不一定是列表项；这里按中文名/目录名回找，别让保存直接失败
+            var text = (typeBox.Text ?? "").Trim();
+            if (text.Length == 0) return null;
+            foreach (var a in adapters)
+                if (a.ToString() == text || a.Type == text) return a;
+            foreach (var a in adapters)
+                if (a.ToString().IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0) return a;
+            return null;
         }
 
         void BuildFields()

@@ -101,7 +101,7 @@ namespace VanBotDesktop
             };
 
             var ok = new RButton("保存") { Size = new Size(88, 30), Location = new Point(334, withType ? 240 : 202) };
-            var cancel = new RButton("取消") { Size = new Size(88, 30), Back = Ui.Surface2, BackHover = Color.FromArgb(38, 43, 51), TextColor = Ui.Text, Location = new Point(238, withType ? 240 : 202) };
+            var cancel = new RButton("取消") { Size = new Size(88, 30), Back = Ui.Surface2, BackHover = Ui.Hover, TextColor = Ui.Text, Location = new Point(238, withType ? 240 : 202) };
             ok.Click += delegate { Commit(); };
             cancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
 
